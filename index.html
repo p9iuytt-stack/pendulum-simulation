@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>진자 운동 시뮬레이션</title>
+</head>
+
+<body>
+
+  <h1>진자의 운동과 에너지</h1>
+
+  <p>
+    진자의 운동에서 마찰은
+    역학적 에너지 보존에 어떤 영향을 미칠까?
+  </p>
+
+  <canvas id="pendulumCanvas"
+          width="600"
+          height="400"
+          style="border: 1px solid black;">
+  </canvas>
+
+
+
+<div>
+  <label for="dampingSlider">마찰 계수:</label>
+  <input type="range" id="dampingSlider"
+         min="0" max="1" step="0.05" value="0">
+  <span id="dampingValue">0</span>
+</div>
+
+<button id="resetButton">진자 초기화</button>
+
+
+<div id="energyDisplay">
+  위치 에너지: 0 J<br>
+  운동 에너지: 0 J<br>
+  역학적 에너지: 0 J
+</div>
+
+<h3>시간에 따른 역학적 에너지 변화</h3>
+
+<canvas id="energyCanvas"
+        width="600"
+        height="250"
+        style="border: 1px solid black;">
+</canvas>
+
+
+<script>
+
+const canvas = document.getElementById("pendulumCanvas");
+const ctx = canvas.getContext("2d");
+// 에너지 그래프 설정
+const energyCanvas = document.getElementById("energyCanvas");
+const energyCtx = energyCanvas.getContext("2d");
+
+// 역학적 에너지 기록
+let energyData = [];
+
+
+// 진자의 기본 조건
+const pivotX = 300;
+const pivotY = 60;
+const length = 200;
+
+// 물리량 설정
+const mass = 0.2;
+const L = 1.0;
+const g = 9.8;
+let damping = 0;
+
+const dampingSlider = document.getElementById("dampingSlider");
+const dampingValue = document.getElementById("dampingValue");
+
+dampingSlider.addEventListener("input", function() {
+  damping = Number(dampingSlider.value);
+  dampingValue.textContent = damping.toFixed(2);
+});
+
+const resetButton = document.getElementById("resetButton");
+
+resetButton.addEventListener("click", function() {
+  theta = initialAngle;
+  omega = 0;
+  time = 0;
+});
+
+ // 초기 각도
+const initialAngle = 35 * Math.PI / 180;
+
+// 진자의 각도와 각속도
+let theta = initialAngle;
+let omega = 0;
+
+// 시간 간격
+const dt = 0.02;
+let time = 0;
+
+// 진자 그리기 및 에너지 계산
+function drawPendulum() {
+  // 중력과 마찰에 의한 각가속도 계산
+const angularAcceleration =
+  -(g / L) * Math.sin(theta) - damping * omega;
+  // 각속도와 각도 갱신
+  omega += angularAcceleration * dt;
+  theta += omega * dt;
+
+  const angle = theta;
+  const angularVelocity = omega;
+
+  // 진자의 위치 계산
+  const bobX = pivotX + length * Math.sin(angle);
+  const bobY = pivotY + length * Math.cos(angle);
+
+  // 위치 에너지 계산
+  const height = L * (1 - Math.cos(angle));
+  const potentialEnergy = mass * g * height;
+
+  // 운동 에너지 계산
+  const speed = L * angularVelocity;
+  const kineticEnergy = 0.5 * mass * speed * speed;
+
+  // 역학적 에너지 계산
+  const mechanicalEnergy = potentialEnergy + kineticEnergy;
+// 시간과 역학적 에너지 기록
+energyData.push({
+  time: time,
+  energy: mechanicalEnergy
+});
+
+// 그래프에 너무 많은 값이 쌓이지 않도록 제한
+if (energyData.length > 300) {
+  energyData.shift();
+}
+
+// 그래프 갱신
+drawEnergyGraph();
+
+  // 진자 그림 갱신
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.beginPath();
+  ctx.moveTo(pivotX, pivotY);
+  ctx.lineTo(bobX, bobY);
+  ctx.strokeStyle = "black";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(bobX, bobY, 20, 0, 2 * Math.PI);
+  ctx.fillStyle = "blue";
+  ctx.fill();
+
+  // 에너지 값 표시
+  document.getElementById("energyDisplay").innerHTML =
+    "위치 에너지: " + potentialEnergy.toFixed(3) + " J<br>" +
+    "운동 에너지: " + kineticEnergy.toFixed(3) + " J<br>" +
+    "역학적 에너지: " + mechanicalEnergy.toFixed(3) + " J";
+
+  time += dt;
+
+  requestAnimationFrame(drawPendulum);
+}
+
+
+
+
+function drawEnergyGraph() {
+  const width = energyCanvas.width;
+  const height = energyCanvas.height;
+
+  energyCtx.clearRect(0, 0, width, height);
+
+  // 그래프의 축 그리기
+  energyCtx.beginPath();
+  energyCtx.moveTo(40, 20);
+  energyCtx.lineTo(40, 210);
+  energyCtx.lineTo(580, 210);
+  energyCtx.strokeStyle = "black";
+  energyCtx.lineWidth = 1;
+  energyCtx.stroke();
+
+  // 축 이름 표시
+  energyCtx.fillStyle = "black";
+  energyCtx.font = "14px Arial";
+  energyCtx.fillText("에너지(J)", 5, 15);
+  energyCtx.fillText("시간", 550, 235);
+
+  // 에너지 그래프 그리기
+  if (energyData.length > 1) {
+    energyCtx.beginPath();
+
+    for (let i = 0; i < energyData.length; i++) {
+      const x = 40 + (i / 299) * 540;
+      const y = 210 - (energyData[i].energy / 0.5) * 180;
+
+      if (i === 0) {
+        energyCtx.moveTo(x, y);
+      } else {
+        energyCtx.lineTo(x, y);
+      }
+    }
+
+    energyCtx.strokeStyle = "blue";
+    energyCtx.lineWidth = 2;
+    energyCtx.stroke();
+  }
+}
+
+drawPendulum();
+
+
+</script>
+
+
+</body>
+</html>
